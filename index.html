@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>에듀 매스 & 3D 건축 플레이그라운드</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Three.js OrbitControls -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&family=Orbitron:wght@600;900&display=swap');
+        
+        body {
+            font-family: 'Nanum Gothic', sans-serif;
+            background-color: #0b1329; /* 이미지의 세련된 딥 네이비 톤 */
+            color: #f3f4f6;
+            overflow-x: hidden;
+        }
+
+        /* 따뜻한 나무/오목판 스타일 테마 적용 */
+        .wood-board {
+            background: linear-gradient(135deg, #eab308 0%, #ca8a04 100%);
+            box-shadow: inset 0 2px 8px rgba(255,255,255,0.3), 0 10px 25px rgba(0,0,0,0.5);
+            border: 4px solid #854d0e;
+        }
+
+        .wood-card {
+            background: #fef08a;
+            border: 2px solid #ca8a04;
+            color: #451a03;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 성냥개비 전용 스타일 */
+        .matchstick {
+            transition: all 0.2s ease;
+        }
+        .matchstick.active {
+            box-shadow: 0 0 14px #f97316;
+            background: #f97316;
+        }
+        .matchstick.inactive {
+            background: #374151;
+            opacity: 0.15;
+        }
+        .matchstick:hover:not(.disabled) {
+            filter: brightness(1.3);
+            cursor: pointer;
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="relative min-h-screen flex flex-col justify-between selection:bg-yellow-500 selection:text-black">
+
+    <!-- Header Navigation -->
+    <header class="border-b border-slate-800 bg-slate-950/90 backdrop-blur-md sticky top-0 z-50 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-col lg:flex-row justify-between items-center gap-4">
+            
+            <!-- 오목 배움터 스타일 헤더 뱃지 -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg bg-yellow-500/10 flex items-center justify-center border border-yellow-500/30">
+                    <i class="fa-solid fa-graduation-cap text-yellow-400 text-xl"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg font-extrabold tracking-tight text-white">수학 놀이터</h1>
+                        <span class="text-[10px] bg-indigo-600 text-white font-bold px-1.5 py-0.5 rounded-full uppercase">PRO EDITION</span>
+                        <span class="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold px-1.5 py-0.5 rounded">초보 훈련생</span>
+                    </div>
+                    <p class="text-xs text-slate-400">재미있게 생각하며 배우는 초등 4학년 수학 놀이교실</p>
+                </div>
+            </div>
+
+            <!-- 스태미나 및 연속 학습 출석 HUD -->
+            <div class="flex items-center gap-4 text-xs bg-slate-900/80 px-3 py-1.5 rounded-xl border border-slate-800">
+                <div class="flex items-center gap-1">
+                    <i class="fa-solid fa-fire text-orange-500"></i>
+                    <span class="text-slate-300">1일 연속 학습</span>
+                </div>
+                <div class="w-px h-4 bg-slate-800"></div>
+                <div class="flex items-center gap-1">
+                    <i class="fa-solid fa-bolt text-yellow-400 animate-bounce"></i>
+                    <span class="text-slate-300">획득 점수: <span id="hud-score" class="font-bold text-yellow-400">0</span>점</span>
+                </div>
+            </div>
+
+            <!-- Tab Buttons -->
+            <nav class="flex flex-wrap justify-center gap-1.5">
+                <button onclick="switchTab('pattern')" id="tab-pattern" class="tab-btn px-3 py-2 rounded-lg text-xs font-bold transition-all duration-300 flex items-center gap-1.5 bg-yellow-500 text-slate-950 shadow-md">
+                    <i class="fa-solid fa-chart-line"></i> 규칙 찾기
+                </button>
+                <button onclick="switchTab('stacking')" id="tab-stacking" class="tab-btn px-3 py-2 rounded-lg text-xs font-bold transition-all duration-300 flex items-center gap-1.5 bg-slate-900 text-slate-400 border border-slate-800 hover:text-yellow-400">
+                    <i class="fa-solid fa-cube"></i> 쌓기나무 (3D)
+                </button>
+                <button onclick="switchTab('matchstick')" id="tab-matchstick" class="tab-btn px-3 py-2 rounded-lg text-xs font-bold transition-all duration-300 flex items-center gap-1.5 bg-slate-900 text-slate-400 border border-slate-800 hover:text-yellow-400">
+                    <i class="fa-solid fa-fire"></i> 성냥 퍼즐
+                </button>
+                <button onclick="switchTab('builder')" id="tab-builder" class="tab-btn px-3 py-2 rounded-lg text-xs font-bold transition-all duration-300 flex items-center gap-1.5 bg-slate-900 text-slate-400 border border-slate-800 hover:text-yellow-400">
+                    <i class="fa-solid fa-cubes-stacked"></i> 3D 블록 놀이
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Custom Toast Message Notification -->
+    <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Main Workspace Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 flex flex-col justify-center">
+
+        <!-- TAB 1: 수학 규칙찾기 -->
+        <section id="pane-pattern" class="tab-pane block">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                <!-- Control Panel -->
+                <div class="lg:col-span-4 bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center gap-2 text-yellow-400 mb-3">
+                            <i class="fa-solid fa-brain"></i>
+                            <span class="font-bold tracking-wide text-xs">수학 사고력 교실</span>
+                        </div>
+                        <h2 class="text-xl font-extrabold mb-1.5">수학 규칙찾기 놀이</h2>
+                        <p class="text-slate-400 text-xs leading-relaxed mb-4">
+                            나열된 숫자판 속 숨겨진 규칙을 찾아보세요! 덧셈, 뺄셈, 곱셈의 기초적인 배열 흐름을 유추해 물음표(?) 상자에 들어갈 정답을 맞혀야 합니다.
+                        </p>
+
+                        <!-- Difficulty Selectors -->
+                        <div class="mb-4">
+                            <label class="text-xs text-slate-400 block mb-1.5 font-bold">난이도 선택</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button onclick="setPatternDifficulty('easy')" id="btn-diff-pat-easy" class="py-2 text-xs rounded-lg font-bold border transition-all bg-yellow-500/15 text-yellow-400 border-yellow-500/40">하 (쉬운 수)</button>
+                                <button onclick="setPatternDifficulty('normal')" id="btn-diff-pat-normal" class="py-2 text-xs rounded-lg font-bold border transition-all bg-slate-950 text-slate-400 border-slate-800">중 (뛰어 세기)</button>
+                                <button onclick="setPatternDifficulty('hard')" id="btn-diff-pat-hard" class="py-2 text-xs rounded-lg font-bold border transition-all bg-slate-950 text-slate-400 border-slate-800">상 (도전 규칙)</button>
+                            </div>
+                        </div>
+
+                        <!-- Score Panel -->
+                        <div class="bg-slate-950/80 rounded-xl p-3 border border-slate-850 text-xs space-y-1.5">
+                            <div class="flex justify-between items-center">
+                                <span class="text-slate-400">성공한 규칙 수</span>
+                                <span id="pattern-solved-cnt" class="font-bold text-yellow-400">0개</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-slate-400">획득 점수</span>
+                                <span id="pattern-score" class="font-bold text-yellow-400">0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-5">
+                        <button onclick="generatePatternPuzzle()" class="w-full py-3 bg-gradient-to-r from-yellow-500 to-amber-600 hover:from-yellow-400 hover:to-amber-500 text-slate-950 font-extrabold rounded-xl text-sm transition-all shadow-lg flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-arrows-rotate"></i> 다른 문제 풀어보기
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Interactive Board (Wooden style match with original image board) -->
+                <div class="lg:col-span-8 wood-board rounded-2xl p-6 md:p-8 flex flex-col justify-between relative overflow-hidden">
+                    <div class="absolute -right-20 -top-20 w-64 h-64 bg-white/5 rounded-full blur-3xl pointer-events-none"></div>
+
+                    <div class="mb-4 flex justify-between items-center border-b border-yellow-950/20 pb-3">
+                        <span class="text-xs uppercase tracking-wider font-extrabold text-yellow-950">규칙 분석 칠판</span>
+                        <span class="text-[10px] bg-yellow-950 text-yellow-200 font-bold px-2 py-0.5 rounded">초등 4학년 맞춤형</span>
+                    </div>
+
+                    <!-- Sequence Container -->
+                    <div class="flex-grow flex flex-col justify-center items-center py-6">
+                        <div id="pattern-display" class="flex flex-wrap justify-center items-center gap-3 md:gap-4 text-center">
+                            <!-- JS Dynamically populates wood cards -->
+                        </div>
+                        <p id="pattern-hint" class="text-xs text-yellow-950 font-bold mt-8 text-center min-h-[18px] bg-yellow-100/70 border border-yellow-800/20 px-4 py-2 rounded-lg max-w-md shadow-sm"></p>
+                    </div>
+
+                    <!-- Input / Controls -->
+                    <div class="border-t border-yellow-950/20 pt-5 mt-4">
+                        <form onsubmit="checkPatternAnswer(event)" class="flex flex-col sm:flex-row gap-2.5">
+                            <input type="number" id="pattern-input" required placeholder="알맞은 숫자를 입력하세요" class="flex-grow bg-yellow-50/90 border border-yellow-800/40 rounded-xl px-4 py-3 text-yellow-950 placeholder-yellow-800/40 focus:outline-none focus:ring-2 focus:ring-yellow-700 font-bold text-center text-lg">
+                            <button type="submit" class="sm:w-36 py-3 bg-yellow-900 hover:bg-yellow-800 text-white font-extrabold rounded-xl text-sm transition-all shadow-md active:scale-95 flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-key"></i> 정답 확인
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: 쌓기나무 (3D Stacking Blocks) -->
+        <section id="pane-stacking" class="tab-pane hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                <!-- Stacking Panel Control Info -->
+                <div class="lg:col-span-4 bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center gap-2 text-yellow-400 mb-3">
+                            <i class="fa-solid fa-cube"></i>
+                            <span class="font-bold text-xs">도형 공간 감각</span>
+                        </div>
+                        <h2 class="text-xl font-extrabold mb-1.5">3D 쌓기나무 놀이</h2>
+                        <p class="text-slate-400 text-xs leading-relaxed mb-4">
+                            그리드 공간에 알록달록 무작위로 쌓여 있는 쌓기나무는 모두 몇 개일까요? <span class="text-yellow-400 font-bold">마우스나 터치로 화면을 회전</span>시켜 보이지 않는 뒤쪽 블록을 꼼꼼하게 세어보세요!
+                        </p>
+
+                        <!-- Help / View Controls -->
+                        <div class="bg-slate-950/60 rounded-xl p-3 border border-slate-800 text-xs space-y-2 mb-4 text-slate-300">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-arrows-spin text-yellow-400"></i>
+                                <span>화면 드래그 : 카메라 3D 회전</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-magnifying-glass-plus text-yellow-400"></i>
+                                <span>휠/두손가락 줌 : 확대 및 축소</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-hand text-yellow-400"></i>
+                                <span>우클릭 드래그 : 평행 화면 이동</span>
+                            </div>
+                        </div>
+
+                        <!-- Matcher Game HUD -->
+                        <div class="bg-slate-950/80 rounded-xl p-3 border border-slate-850 text-xs text-yellow-400 font-bold">
+                            <div class="flex justify-between items-center">
+                                <span>공간 지각 점수</span>
+                                <span id="stacking-score" class="font-bold text-lg text-yellow-400">0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 mt-5">
+                        <button onclick="resetStackingCamera()" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 border border-slate-700">
+                            <i class="fa-solid fa-rotate"></i> 카메라 위치 처음으로
+                        </button>
+                        <button onclick="generateStackingProblem()" class="w-full py-3 bg-gradient-to-r from-yellow-500 to-amber-600 hover:from-yellow-400 hover:to-amber-500 text-slate-950 font-extrabold rounded-xl text-sm transition-all shadow-lg flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-cubes"></i> 다른 쌓기나무 만들기
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3D Canvas Panel (Deep Indigo board matching Omok UI dark mood) -->
+                <div class="lg:col-span-8 bg-slate-950/80 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between relative h-[480px] lg:h-auto min-h-[420px]">
+                    <div id="stacking-canvas-container" class="relative w-full flex-grow bg-slate-900 rounded-xl overflow-hidden border border-slate-800">
+                        <div class="absolute top-2.5 left-2.5 bg-slate-950/80 border border-slate-800 rounded px-2 py-0.5 text-[10px] text-slate-400 font-mono z-10 pointer-events-none">
+                            3D RENDER ENGINE ACTIVE
+                        </div>
+                    </div>
+
+                    <!-- Input Console Panel -->
+                    <div class="border-t border-slate-800/80 pt-3 mt-3">
+                        <form onsubmit="checkStackingAnswer(event)" class="flex gap-2.5">
+                            <input type="number" id="stacking-input" required placeholder="쌓기나무는 모두 몇 개인가요?" class="flex-grow bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-yellow-500 text-center font-bold text-base">
+                            <button type="submit" class="w-32 py-3 bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-extrabold rounded-xl text-sm transition-all shadow-md flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-circle-check"></i> 제출하기
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: 성냥개비 퍼즐 -->
+        <section id="pane-matchstick" class="tab-pane hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                <!-- Instruction & Inventory -->
+                <div class="lg:col-span-4 bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center gap-2 text-yellow-400 mb-3">
+                            <i class="fa-solid fa-fire"></i>
+                            <span class="font-bold text-xs">창의 사고력 발달</span>
+                        </div>
+                        <h2 class="text-xl font-extrabold mb-1.5">성냥 수식 퍼즐</h2>
+                        <p class="text-slate-400 text-xs leading-relaxed mb-4">
+                            성냥개비를 알맞게 이동시켜 올바른 수식을 완성하는 퍼즐입니다. 성냥을 누르면 집어 들고, 빈자리를 누르면 놓을 수 있습니다.
+                        </p>
+
+                        <!-- Difficulty Selectors -->
+                        <div class="mb-4">
+                            <label class="text-xs text-slate-400 block mb-1.5 font-bold">난이도 선택</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button onclick="setMatchstickDifficulty('easy')" id="btn-diff-mat-easy" class="py-2 text-xs rounded-lg font-bold border transition-all bg-yellow-500/15 text-yellow-400 border-yellow-500/40">하 (쉬운 수식)</button>
+                                <button onclick="setMatchstickDifficulty('normal')" id="btn-diff-mat-normal" class="py-2 text-xs rounded-lg font-bold border transition-all bg-slate-950 text-slate-400 border-slate-800">중 (수식 고치기)</button>
+                                <button onclick="setMatchstickDifficulty('hard')" id="btn-diff-mat-hard" class="py-2 text-xs rounded-lg font-bold border transition-all bg-slate-950 text-slate-400 border-slate-800">상 (고난도)</button>
+                            </div>
+                        </div>
+
+                        <!-- Dynamic Instructions for Active Puzzle -->
+                        <div class="bg-slate-950/80 rounded-xl p-3.5 border border-slate-850 space-y-3 mb-4 text-xs">
+                            <div>
+                                <span class="text-slate-400 block mb-0.5">현재 미션:</span>
+                                <p id="matchstick-rule-text" class="font-bold text-slate-200">성냥개비 1개를 이동해 올바르게 만드세요.</p>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-slate-400">내 손에 들린 성냥:</span>
+                                <span id="held-count" class="px-2 py-0.5 rounded bg-yellow-500/15 text-yellow-400 font-extrabold border border-yellow-500/30">0개 보관 중</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 mt-5">
+                        <button onclick="resetCurrentMatchstickPuzzle()" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-bold transition-all border border-slate-700 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-arrow-rotate-left"></i> 처음 배치로 초기화
+                        </button>
+                        <button onclick="nextMatchstickPuzzle()" class="w-full py-3 bg-gradient-to-r from-yellow-500 to-amber-600 hover:from-yellow-400 hover:to-amber-500 text-slate-950 font-extrabold rounded-xl text-sm transition-all shadow-lg flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-forward"></i> 다음 퍼즐 불러오기
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Matchstick Simulator Area (Wood Board Theme) -->
+                <div class="lg:col-span-8 wood-board rounded-2xl p-6 flex flex-col justify-between relative overflow-hidden">
+                    <div class="absolute -right-20 -top-20 w-64 h-64 bg-white/5 rounded-full blur-3xl pointer-events-none"></div>
+
+                    <!-- Sandbox Display Header -->
+                    <div class="flex justify-between items-center mb-6 border-b border-yellow-950/20 pb-3">
+                        <span class="text-xs uppercase tracking-wider font-extrabold text-yellow-950">성냥개비 수식 연산기</span>
+                        <div id="match-puzzle-title" class="text-xs text-yellow-950 font-extrabold bg-yellow-100/80 px-2.5 py-1 rounded shadow-sm">PUZZLE 1</div>
+                    </div>
+
+                    <!-- Active Matchstick Canvas Grid -->
+                    <div id="matchstick-equation-container" class="flex-grow flex items-center justify-center py-10 gap-4 md:gap-6 flex-wrap select-none">
+                        <!-- Dynamic matchsticks will be rendered here by JS -->
+                    </div>
+
+                    <!-- Evaluation button -->
+                    <div class="border-t border-yellow-950/20 pt-5 mt-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+                        <span class="text-xs text-yellow-950 font-semibold text-center sm:text-left">
+                            성냥을 들고 비어있는 흐릿한 자리에 넣을 수 있습니다. 규칙에 맞는 정교한 숫자를 구성해보세요.
+                        </span>
+                        <button onclick="evaluateMatchstickPuzzle()" class="px-6 py-3 bg-yellow-950 hover:bg-yellow-900 text-white font-extrabold rounded-xl text-sm transition-all shadow-md flex items-center justify-center gap-1.5 active:scale-95">
+                            <i class="fa-solid fa-circle-check"></i> 정답 확인하기
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: 3D 블록 놀이 (3D Creative Builder) -->
+        <section id="pane-builder" class="tab-pane hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                <!-- Sandbox Controls -->
+                <div class="lg:col-span-4 bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center gap-2 text-yellow-400 mb-3">
+                            <i class="fa-solid fa-shapes"></i>
+                            <span class="font-bold text-xs">창의력 미술과 입체</span>
+                        </div>
+                        <h2 class="text-xl font-extrabold mb-1.5">3D 블록 쌓기 놀이</h2>
+                        <p class="text-slate-400 text-xs leading-relaxed mb-4">
+                            나만의 입체 공간에 블록을 자유롭게 배치하며 상상속의 성과 기하학 조형물을 만들어 보세요! 원하는 블록 색상을 선택하고 조립하거나 파괴할 수 있습니다.
+                        </p>
+
+                        <!-- Build Tools -->
+                        <div class="space-y-4 mb-4 text-xs">
+                            <div>
+                                <span class="text-slate-400 block mb-1.5 font-bold">건설 도구 선택</span>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button onclick="setBuildMode('place')" id="btn-mode-place" class="py-2 rounded-lg font-bold transition-all flex items-center justify-center gap-1.5 bg-yellow-500 text-slate-950">
+                                        <i class="fa-solid fa-hammer"></i> 블록 쌓기
+                                    </button>
+                                    <button onclick="setBuildMode('delete')" id="btn-mode-delete" class="py-2 rounded-lg font-bold transition-all flex items-center justify-center gap-1.5 bg-slate-950 text-slate-400 border border-slate-800 hover:text-red-400">
+                                        <i class="fa-solid fa-eraser"></i> 블록 지우기
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <span class="text-slate-400 block mb-1.5 font-bold">블록의 색상 선택</span>
+                                <div class="grid grid-cols-4 gap-2">
+                                    <button onclick="selectMaterialColor(0xeab308, 'yellow')" class="color-btn w-full h-9 rounded-lg bg-yellow-500 ring-2 ring-yellow-300 flex items-center justify-center" title="Gold Yellow"></button>
+                                    <button onclick="selectMaterialColor(0x3b82f6, 'blue')" class="color-btn w-full h-9 rounded-lg bg-blue-500 hover:ring-2 hover:ring-blue-400 flex items-center justify-center" title="Ocean Blue"></button>
+                                    <button onclick="selectMaterialColor(0x10b981, 'green')" class="color-btn w-full h-9 rounded-lg bg-emerald-500 hover:ring-2 hover:ring-emerald-400 flex items-center justify-center" title="Emerald"></button>
+                                    <button onclick="selectMaterialColor(0xef4444, 'red')" class="color-btn w-full h-9 rounded-lg bg-red-500 hover:ring-2 hover:ring-red-400 flex items-center justify-center" title="Ruby Red"></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Statistics -->
+                        <div class="bg-slate-950/80 rounded-xl p-3 border border-slate-850 text-xs text-slate-400 space-y-1.5">
+                            <div class="flex justify-between">
+                                <span>사용한 총 블록 개수:</span>
+                                <span id="builder-block-count" class="font-bold text-white font-mono">0개</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>조형물 최대 높이:</span>
+                                <span id="builder-max-height" class="font-bold text-white font-mono">0층</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 mt-5">
+                        <button onclick="clearBuilderGrid()" class="w-full py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg text-xs font-bold transition-all border border-red-500/30 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-trash-can"></i> 전체 리셋 (모두 지우기)
+                        </button>
+                        <button onclick="resetBuilderCamera()" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-bold transition-all border border-slate-700 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-compass"></i> 카메라 기본 앵글
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3D Creative Sandbox -->
+                <div class="lg:col-span-8 bg-slate-950/80 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between relative h-[480px] lg:h-auto min-h-[420px]">
+                    <div id="builder-canvas-container" class="relative w-full flex-grow bg-slate-900 rounded-xl overflow-hidden border border-slate-800">
+                        <div class="absolute top-2.5 left-2.5 bg-slate-950/80 border border-slate-800 rounded px-2 py-0.5 text-[10px] text-slate-400 font-mono z-10 pointer-events-none">
+                            BUILD ENGINE CREATIVE ACTIVE
+                        </div>
+                        <div class="absolute bottom-2.5 left-2.5 bg-slate-950/80 border border-slate-800 rounded px-3 py-1 text-[10px] text-slate-400 z-10 pointer-events-none flex items-center gap-2">
+                            <i class="fa-solid fa-info-circle text-yellow-400"></i>
+                            <span>클릭: 블록 설치/지우기  |  드래그: 화면 회전  |  우클릭 드래그: 평행 이동</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Global Footer -->
+    <footer class="border-t border-slate-900 bg-slate-950 py-4 px-4 text-center">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-slate-500">
+            <div>
+                <span>&copy; 2026 수학 놀이터 COGNITIVE LAB. ALL RIGHTS RESERVED.</span>
+            </div>
+            <div class="flex gap-4">
+                <span>안심하고 즐길 수 있는 교육 전용 콘텐츠</span>
+                <span class="text-yellow-400 font-bold">오목 배움터 스타일 디자인 테마</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ========================================== -->
+    <!-- JAVASCRIPT SYSTEM LOGIC & GAME ENGINE -->
+    <!-- ========================================== -->
+    <script>
+        // -------------------------------------------------------------
+        // AUDIO ENGINE (Web Audio API Synthesizer)
+        // -------------------------------------------------------------
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSynthSound(type) {
+            try {
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'click') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(400, now);
+                    osc.frequency.exponentialRampToValueAtTime(150, now + 0.1);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                } else if (type === 'success') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
+                    osc.frequency.setValueAtTime(783.99, now + 0.16); // G5
+                    osc.frequency.setValueAtTime(1046.50, now + 0.24); // C6
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                } else if (type === 'fail') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.linearRampToValueAtTime(110, now + 0.25);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'place') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(550, now);
+                    osc.frequency.exponentialRampToValueAtTime(900, now + 0.06);
+                    gain.gain.setValueAtTime(0.06, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+                    osc.start(now);
+                    osc.stop(now + 0.06);
+                } else if (type === 'delete') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.exponentialRampToValueAtTime(50, now + 0.12);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                }
+            } catch(e) {
+                // Audio Context fallback if blocked by browser policy
+            }
+        }
+
+        // -------------------------------------------------------------
+        // TOAST NOTIFICATIONS SYSTEM
+        // -------------------------------------------------------------
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            let colorClasses = 'border-yellow-500 bg-slate-900/95 text-yellow-100';
+            let icon = '<i class="fa-solid fa-circle-check text-yellow-400"></i>';
+            if (type === 'error') {
+                colorClasses = 'border-red-500 bg-slate-900/95 text-red-200';
+                icon = '<i class="fa-solid fa-circle-xmark text-red-400"></i>';
+            } else if (type === 'info') {
+                colorClasses = 'border-blue-500 bg-slate-900/95 text-blue-200';
+                icon = '<i class="fa-solid fa-circle-info text-blue-400"></i>';
+            }
+
+            toast.className = `flex items-center gap-3 px-4 py-3 rounded-xl border backdrop-blur-sm shadow-xl transition-all duration-300 transform translate-x-12 opacity-0 font-bold text-xs min-w-[260px] max-w-[400px] ${colorClasses}`;
+            toast.innerHTML = `${icon} <span class="flex-grow">${message}</span>`;
+            
+            container.appendChild(toast);
+            
+            // Animation Trigger
+            setTimeout(() => {
+                toast.classList.remove('translate-x-12', 'opacity-0');
+            }, 10);
+
+            // Out Trigger
+            setTimeout(() => {
+                toast.classList.add('translate-x-12', 'opacity-0');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 2500);
+        }
+
+        // -------------------------------------------------------------
+        // TAB SWITCHING LOGIC
+        // -------------------------------------------------------------
+        let activeTab = 'pattern';
+
+        function switchTab(tabId) {
+            if (activeTab === tabId) return;
+            playSynthSound('click');
+
+            // Hide previous
+            document.getElementById(`pane-${activeTab}`).classList.add('hidden');
+            document.getElementById(`pane-${activeTab}`).classList.remove('block');
+            
+            const prevBtn = document.getElementById(`tab-${activeTab}`);
+            prevBtn.className = "tab-btn px-3 py-2 rounded-lg text-xs font-bold transition-all duration-300 flex items-center gap-1.5 bg-slate-900 text-slate-400 border border-slate-800 hover:text-yellow-400";
+
+            // Show current
+            activeTab = tabId;
+            document.getElementById(`pane-${tabId}`).classList.remove('hidden');
+            document.getElementById(`pane-${tabId}`).classList.add('block');
+
+            const currentBtn = document.getElementById(`tab-${tabId}`);
+            currentBtn.className = "tab-btn px-3 py-2 rounded-lg text-xs font-bold transition-all duration-300 flex items-center gap-1.5 bg-yellow-500 text-slate-950 shadow-md";
+
+            if (tabId === 'stacking') {
+                initStackingThreeJS();
+                triggerResize();
+            } else if (tabId === 'builder') {
+                initBuilderThreeJS();
+                triggerResize();
+            }
+        }
+
+        function triggerResize() {
+            setTimeout(() => {
+                window.dispatchEvent(new Event('resize'));
+            }, 80);
+        }
+
+        // Global Score updater
+        let totalScore = 0;
+        function addToTotalScore(pts) {
+            totalScore += pts;
+            document.getElementById('hud-score').innerText = totalScore;
+        }
+
+
+        // =============================================================
+        // GAME 1: 수학 규칙찾기 (Math Pattern Solver)
+        // =============================================================
+        let patternScore = 0;
+        let patternSolvedCount = 0;
+        let patternAnswer = 0;
+        let patternDifficulty = 'easy'; // 'easy' (하), 'normal' (중), 'hard' (상)
+
+        function setPatternDifficulty(level) {
+            patternDifficulty = level;
+            playSynthSound('click');
+
+            // Toggle Button Styles
+            ['easy', 'normal', 'hard'].forEach(item => {
+                const btn = document.getElementById(`btn-diff-pat-${item}`);
+                if (item === level) {
+                    btn.className = "py-2 text-xs rounded-lg font-bold border transition-all bg-yellow-500/15 text-yellow-400 border-yellow-500/40";
+                } else {
+                    btn.className = "py-2 text-xs rounded-lg font-bold border transition-all bg-slate-950 text-slate-400 border-slate-800";
+                }
+            });
+
+            generatePatternPuzzle();
+            showToast(`수학 난이도를 '${level === 'easy' ? '하' : level === 'normal' ? '중' : '상'}'로 변경했습니다.`, 'info');
+        }
+
+        function generatePatternPuzzle() {
+            const container = document.getElementById('pattern-display');
+            const hintElem = document.getElementById('pattern-hint');
+            
+            container.innerHTML = "";
+            document.getElementById('pattern-input').value = "";
+
+            if (patternDifficulty === 'easy') {
+                // 초등 4학년 "하" 난이도: 간단한 규칙적 더하기 / 빼기 수 배열
+                const start = Math.floor(Math.random() * 30) + 5;
+                const step = [2, 3, 5, 10][Math.floor(Math.random() * 4)];
+                const isAdd = Math.random() > 0.3;
+                
+                const seq = [];
+                for(let i=0; i<5; i++) {
+                    seq.push(isAdd ? (start + step * i) : (start + 50 - step * i));
+                }
+
+                const missingIdx = Math.floor(Math.random() * 3) + 1; // 2번째~4번째 중 물음표
+                patternAnswer = seq[missingIdx];
+                seq[missingIdx] = '?';
+
+                seq.forEach((val, i) => {
+                    container.appendChild(createPatternBox(val, val === '?'));
+                    if (i < seq.length - 1) container.appendChild(createPatternSeparator());
+                });
+
+                hintElem.innerText = `힌트: 이전 숫자에서 다음 숫자가 될 때 똑같이 [${isAdd ? '더해지거나' : '빼지는'}] 관계입니다.`;
+            } 
+            else if (patternDifficulty === 'normal') {
+                // 초등 4학년 "중" 난이도: 곱하기 또는 규칙적으로 늘어나는 더하기 패턴
+                const ruleChoice = Math.random() > 0.5 ? 'multiply' : 'progressive';
+                const seq = [];
+
+                if (ruleChoice === 'multiply') {
+                    // 곱하기 2 또는 곱하기 3
+                    const start = Math.floor(Math.random() * 4) + 2;
+                    const mult = Math.random() > 0.5 ? 2 : 3;
+                    for(let i=0; i<5; i++) {
+                        seq.push(start * Math.pow(mult, i));
+                    }
+                    hintElem.innerText = `힌트: 바로 앞의 숫자에 어떤 특정한 수를 계속 [곱하고] 있습니다.`;
+                } else {
+                    // 점진적 증가 더하기 (+1, +2, +3...)
+                    const start = Math.floor(Math.random() * 15) + 2;
+                    let curr = start;
+                    for(let i=0; i<5; i++) {
+                        curr += (i + 1);
+                        seq.push(curr);
+                    }
+                    hintElem.innerText = `힌트: 더해지는 양이 1씩 점점 규칙적으로 [커지고] 있습니다!`;
+                }
+
+                const missingIdx = 3; // 4번째 숫자
+                patternAnswer = seq[missingIdx];
+                seq[missingIdx] = '?';
+
+                seq.forEach((val, i) => {
+                    container.appendChild(createPatternBox(val, val === '?'));
+                    if (i < seq.length - 1) container.appendChild(createPatternSeparator());
+                });
+            } 
+            else {
+                // 초등 4학년 "상" 난이도: 피보나치 형태 또는 2x2 매트릭스 그리드 규칙
+                const ruleChoice = Math.random() > 0.5 ? 'fib' : 'grid';
+
+                if (ruleChoice === 'fib') {
+                    // 앞의 두 수를 합하여 뒤의 수 만들기
+                    const m = Math.floor(Math.random() * 3) + 1;
+                    const seq = [1*m, 2*m, 3*m, 5*m, 8*m, 13*m];
+                    const missingIdx = 4; // 5번째 숫자
+                    patternAnswer = seq[missingIdx];
+                    seq[missingIdx] = '?';
+
+                    seq.forEach((val, i) => {
+                        container.appendChild(createPatternBox(val, val === '?'));
+                        if (i < seq.length - 1) container.appendChild(createPatternSeparator());
+                    });
+                    hintElem.innerText = "힌트: [앞의 숫자 두 개를 합하면] 바로 다음 세 번째 숫자가 만들어집니다.";
+                } else {
+                    // 2x2 격자 논리
+                    const a = Math.floor(Math.random() * 6) + 2;
+                    const b = Math.floor(Math.random() * 6) + 2;
+                    const sum = a + b;
+                    const mul = a * b;
+
+                    // 격자 4칸 생성
+                    const gridDiv = document.createElement('div');
+                    gridDiv.className = "grid grid-cols-2 gap-3 p-4 bg-yellow-900/30 border-2 border-yellow-800 rounded-xl max-w-[200px]";
+                    
+                    const cells = [a, b, sum, '?'];
+                    patternAnswer = mul;
+
+                    cells.forEach((val) => {
+                        gridDiv.appendChild(createPatternBox(val, val === '?'));
+                    });
+                    container.appendChild(gridDiv);
+                    hintElem.innerText = `힌트: 윗줄 두 수(${a}, ${b})의 합은 아래 왼쪽(${sum})입니다. 그렇다면 아래 오른쪽(?)은 두 수의 [곱]이 되겠네요!`;
+                }
+            }
+        }
+
+        function createPatternBox(value, isQuestion) {
+            const div = document.createElement('div');
+            if (isQuestion) {
+                div.className = "w-14 h-14 rounded-xl border-2 border-dashed border-yellow-900 bg-yellow-100 text-yellow-900 font-extrabold text-xl flex items-center justify-center animate-pulse";
+                div.innerText = "?";
+            } else {
+                div.className = "w-14 h-14 rounded-xl text-yellow-950 font-[Orbitron] font-extrabold text-lg flex items-center justify-center wood-card";
+                div.innerText = value;
+            }
+            return div;
+        }
+
+        function createPatternSeparator() {
+            const div = document.createElement('div');
+            div.className = "text-yellow-950 font-bold text-lg select-none px-0.5";
+            div.innerHTML = `<i class="fa-solid fa-chevron-right text-sm"></i>`;
+            return div;
+        }
+
+        function checkPatternAnswer(e) {
+            e.preventDefault();
+            const inputVal = parseInt(document.getElementById('pattern-input').value);
+            if (isNaN(inputVal)) return;
+
+            if (inputVal === patternAnswer) {
+                let gain = patternDifficulty === 'easy' ? 10 : patternDifficulty === 'normal' ? 15 : 25;
+                patternScore += gain;
+                patternSolvedCount += 1;
+
+                document.getElementById('pattern-score').innerText = patternScore;
+                document.getElementById('pattern-solved-cnt').innerText = `${patternSolvedCount}개`;
+                
+                addToTotalScore(gain);
+                playSynthSound('success');
+                showToast(`정답입니다! 규칙적인 흐름을 정확히 해독하여 점수를 획득했습니다. (+${gain}점)`, 'success');
+                generatePatternPuzzle();
+            } else {
+                playSynthSound('fail');
+                showToast("아쉽게도 틀렸습니다. 힌트를 읽고 규칙을 다시 탐색해 보세요!", 'error');
+            }
+        }
+
+
+        // =============================================================
+        // GAME 2: 쌓기나무 3D (3D Stacking Blocks)
+        // =============================================================
+        let stackingScene, stackingCamera, stackingRenderer, stackingControls;
+        let stackingBlocksGroup;
+        let currentProblemTargetCount = 0;
+        let stackingScore = 0;
+        let stackingInitialized = false;
+
+        function initStackingThreeJS() {
+            if (stackingInitialized) return;
+
+            const container = document.getElementById('stacking-canvas-container');
+            const width = container.clientWidth;
+            const height = container.clientHeight || 400;
+
+            // Scene setup
+            stackingScene = new THREE.Scene();
+            stackingScene.background = new THREE.Color(0x0f172a); // Slate background (clean dark mood)
+
+            // Camera
+            stackingCamera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+            resetStackingCamera();
+
+            // Renderer
+            stackingRenderer = new THREE.WebGLRenderer({ antialias: true });
+            stackingRenderer.setSize(width, height);
+            stackingRenderer.shadowMap.enabled = true;
+            container.appendChild(stackingRenderer.domElement);
+
+            // Orbit Controls
+            stackingControls = new THREE.OrbitControls(stackingCamera, stackingRenderer.domElement);
+            stackingControls.enableDamping = true;
+            stackingControls.dampingFactor = 0.05;
+            stackingControls.maxPolarAngle = Math.PI / 2 - 0.05;
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+            stackingScene.add(ambientLight);
+
+            // Directional Light with wood accent tone
+            const dirLight = new THREE.DirectionalLight(0xfef08a, 0.8);
+            dirLight.position.set(10, 20, 15);
+            dirLight.castShadow = true;
+            stackingScene.add(dirLight);
+
+            const pointLight = new THREE.PointLight(0xeab308, 1, 30);
+            pointLight.position.set(-5, 10, -5);
+            stackingScene.add(pointLight);
+
+            // Floor Grid Helper (Wooden outline styled)
+            const gridHelper = new THREE.GridHelper(20, 20, 0xca8a04, 0x334155);
+            gridHelper.position.y = -0.51;
+            stackingScene.add(gridHelper);
+
+            // Group for block contents
+            stackingBlocksGroup = new THREE.Group();
+            stackingScene.add(stackingBlocksGroup);
+
+            // Responsive scale
+            window.addEventListener('resize', () => {
+                if (activeTab === 'stacking' && stackingRenderer) {
+                    const w = container.clientWidth;
+                    const h = container.clientHeight;
+                    stackingCamera.aspect = w / h;
+                    stackingCamera.updateProjectionMatrix();
+                    stackingRenderer.setSize(w, h);
+                }
+            });
+
+            // Start Animation Loop
+            const animate = () => {
+                requestAnimationFrame(animate);
+                if (activeTab === 'stacking') {
+                    stackingControls.update();
+                    stackingRenderer.render(stackingScene, stackingCamera);
+                }
+            };
+            animate();
+
+            stackingInitialized = true;
+            generateStackingProblem();
+        }
+
+        function resetStackingCamera() {
+            if (!stackingCamera) return;
+            stackingCamera.position.set(6, 6, 8);
+            if (stackingControls) {
+                stackingControls.target.set(0, 1, 0);
+            }
+        }
+
+        function generateStackingProblem() {
+            if (!stackingInitialized) return;
+            
+            // Clear old blocks
+            while(stackingBlocksGroup.children.length > 0) { 
+                const obj = stackingBlocksGroup.children[0];
+                stackingBlocksGroup.remove(obj); 
+            }
+
+            // Grid base 3x3 for Elementary School level
+            const grid = Array(3).fill(null).map(() => Array(3).fill(0));
+            
+            let totalBlocks = 0;
+            for(let x=0; x<3; x++) {
+                for(let z=0; z<3; z++) {
+                    // For elementary 4th grade, columns shouldn't be too insanely tall (max height 3)
+                    const colHeight = Math.floor(Math.random() * 4); 
+                    grid[x][z] = colHeight;
+                    totalBlocks += colHeight;
+                }
+            }
+
+            // Ensure we have at least 3 blocks to count and don't overflow too much
+            if (totalBlocks < 3 || totalBlocks > 14) {
+                return generateStackingProblem();
+            }
+
+            currentProblemTargetCount = totalBlocks;
+
+            const cubeGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+            
+            // Color map for fun playful look
+            const blockColors = [0xca8a04, 0x3b82f6, 0x10b981, 0xef4444];
+
+            for(let x=0; x<3; x++) {
+                for(let z=0; z<3; z++) {
+                    const h = grid[x][z];
+                    for(let y=0; y<h; y++) {
+                        
+                        // Edge outlines
+                        const wireframeGeo = new THREE.EdgesGeometry(cubeGeo);
+                        const matWire = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 });
+                        const wireframe = new THREE.LineSegments(wireframeGeo, matWire);
+
+                        const randomColor = blockColors[(x + z + y) % blockColors.length];
+                        const matCube = new THREE.MeshPhongMaterial({
+                            color: randomColor,
+                            transparent: false,
+                            shininess: 80
+                        });
+                        const cube = new THREE.Mesh(cubeGeo, matCube);
+                        cube.add(wireframe);
+
+                        const posX = x - 1;
+                        const posY = y;
+                        const posZ = z - 1;
+
+                        cube.position.set(posX, posY, posZ);
+                        stackingBlocksGroup.add(cube);
+                    }
+                }
+            }
+
+            document.getElementById('stacking-input').value = "";
+        }
+
+        function checkStackingAnswer(e) {
+            e.preventDefault();
+            const inputVal = parseInt(document.getElementById('stacking-input').value);
+            if (isNaN(inputVal)) return;
+
+            if (inputVal === currentProblemTargetCount) {
+                stackingScore += 20;
+                document.getElementById('stacking-score').innerText = stackingScore;
+                addToTotalScore(20);
+                playSynthSound('success');
+                showToast("대단해요! 뒤에 숨은 쌓기나무까지 정확히 찾아내셨습니다. (+20점)", 'success');
+                generateStackingProblem();
+            } else {
+                playSynthSound('fail');
+                showToast(`아깝습니다! 화면을 다른 각도로 천천히 굴리면서 다시 개수를 세어보세요.`, 'error');
+            }
+        }
+
+
+        // =============================================================
+        // GAME 3: 성냥개비 퍼즐 (Matchstick Simulator)
+        // =============================================================
+        // Segment indexes mapped for 7-segments representation
+        //    --0--
+        //   |     |
+        //   1     2
+        //    --3--
+        //   |     |
+        //   4     5
+        //    --6--
+        const segmentMap = {
+            '0': [1,1,1,0,1,1,1],
+            '1': [0,0,1,0,0,1,0],
+            '2': [1,0,1,1,1,0,1],
+            '3': [1,0,1,1,0,1,1],
+            '4': [0,1,1,1,0,1,0],
+            '5': [1,1,0,1,0,1,1],
+            '6': [1,1,0,1,1,1,1],
+            '7': [1,1,1,0,0,1,0],
+            '8': [1,1,1,1,1,1,1],
+            '9': [1,1,1,1,0,1,1]
+        };
+
+        // Puzzles classified by difficulty matching 4th grade
+        const matchPuzzles = {
+            easy: [
+                {
+                    title: "성냥 퍼즐 [하] #1",
+                    desc: "성냥개비 1개를 다른 자리로 이동해서 올바른 수식을 만드세요. (6 + 4 = 4)",
+                    initial: [
+                        { type: 'digit', value: '6' },
+                        { type: 'op', value: '+' },
+                        { type: 'digit', value: '4' },
+                        { type: 'op', value: '=' },
+                        { type: 'digit', value: '4' }
+                    ],
+                    targetSolutions: ["5+4=9"]
+                },
+                {
+                    title: "성냥 퍼즐 [하] #2",
+                    desc: "성냥개비 1개를 이동해서 올바른 덧셈으로 만드세요. (3 + 5 = 2)",
+                    initial: [
+                        { type: 'digit', value: '3' },
+                        { type: 'op', value: '+' },
+                        { type: 'digit', value: '5' },
+                        { type: 'op', value: '=' },
+                        { type: 'digit', value: '2' }
+                    ],
+                    targetSolutions: ["3-1=2", "3+5=8"]
+                }
+            ],
+            normal: [
+                {
+                    title: "성냥 퍼즐 [중] #1",
+                    desc: "성냥개비 1개를 다르게 움직여 올바른 수식으로 동기화하세요. (0 + 3 = 8)",
+                    initial: [
+                        { type: 'digit', value: '0' },
+                        { type: 'op', value: '+' },
+                        { type: 'digit', value: '3' },
+                        { type: 'op', value: '=' },
+                        { type: 'digit', value: '8' }
+                    ],
+                    targetSolutions: ["0+3=3", "9-3=6", "8-3=5", "6+3=9"]
+                },
+                {
+                    title: "성냥 퍼즐 [중] #2",
+                    desc: "성냥개비 1개를 이동하여 올바른 관계를 찾아내세요. (9 + 5 = 4)",
+                    initial: [
+                        { type: 'digit', value: '9' },
+                        { type: 'op', value: '+' },
+                        { type: 'digit', value: '5' },
+                        { type: 'op', value: '=' },
+                        { type: 'digit', value: '4' }
+                    ],
+                    targetSolutions: ["9-5=4", "3+5=8"]
+                }
+            ],
+            hard: [
+                {
+                    title: "성냥 퍼즐 [상] #1",
+                    desc: "성냥개비 1개를 오직 한번 움직여 수식을 참으로 만드세요. (8 - 4 = 9)",
+                    initial: [
+                        { type: 'digit', value: '8' },
+                        { type: 'op', value: '-' },
+                        { type: 'digit', value: '4' },
+                        { type: 'op', value: '=' },
+                        { type: 'digit', value: '9' }
+                    ],
+                    targetSolutions: ["5+4=9", "8-4=4", "6-2=4"]
+                },
+                {
+                    title: "성냥 퍼즐 [상] #2",
+                    desc: "고난도 도전! 성냥 1개를 옮겨 올바른 등식을 성립시키세요. (5 + 1 = 8)",
+                    initial: [
+                        { type: 'digit', value: '5' },
+                        { type: 'op', value: '+' },
+                        { type: 'digit', value: '1' },
+                        { type: 'op', value: '=' },
+                        { type: 'digit', value: '8' }
+                    ],
+                    targetSolutions: ["5+1=6", "9-1=8", "5+3=8"]
+                }
+            ]
+        };
+
+        let activeMatchstickDifficulty = 'easy';
+        let currentMatchstickPuzzleIdx = 0;
+        let activePuzzleState = [];
+        let heldMatchsticks = 0;
+
+        function setMatchstickDifficulty(level) {
+            activeMatchstickDifficulty = level;
+            currentMatchstickPuzzleIdx = 0;
+            playSynthSound('click');
+
+            // Toggle active style buttons
+            ['easy', 'normal', 'hard'].forEach(item => {
+                const btn = document.getElementById(`btn-diff-mat-${item}`);
+                if (item === level) {
+                    btn.className = "py-2 text-xs rounded-lg font-bold border transition-all bg-yellow-500/15 text-yellow-400 border-yellow-500/40";
+                } else {
+                    btn.className = "py-2 text-xs rounded-lg font-bold border transition-all bg-slate-950 text-slate-400 border-slate-800";
+                }
+            });
+
+            loadMatchstickPuzzle();
+            showToast(`퍼즐 난이도를 '${level === 'easy' ? '하' : level === 'normal' ? '중' : '상'}'로 변경했습니다.`, 'info');
+        }
+
+        function nextMatchstickPuzzle() {
+            const list = matchPuzzles[activeMatchstickDifficulty];
+            currentMatchstickPuzzleIdx = (currentMatchstickPuzzleIdx + 1) % list.length;
+            loadMatchstickPuzzle();
+        }
+
+        function resetCurrentMatchstickPuzzle() {
+            loadMatchstickPuzzle();
+        }
+
+        function loadMatchstickPuzzle() {
+            const list = matchPuzzles[activeMatchstickDifficulty];
+            const p = list[currentMatchstickPuzzleIdx];
+            
+            document.getElementById('match-puzzle-title').innerText = p.title;
+            document.getElementById('matchstick-rule-text').innerText = p.desc;
+            
+            heldMatchsticks = 0;
+            updateHeldStatus();
+
+            // Deep clone state
+            activePuzzleState = JSON.parse(JSON.stringify(p.initial));
+            activePuzzleState.forEach(item => {
+                if (item.type === 'digit') {
+                    item.segments = [...segmentMap[item.value]];
+                }
+            });
+
+            renderMatchstickSystem();
+        }
+
+        function updateHeldStatus() {
+            document.getElementById('held-count').innerText = `${heldMatchsticks}개 보관 중`;
+        }
+
+        function toggleSegment(itemIdx, segIdx) {
+            const item = activePuzzleState[itemIdx];
+            if (item.type !== 'digit') return;
+
+            const currentVal = item.segments[segIdx];
+            if (currentVal === 1) {
+                // Pickup matchstick
+                item.segments[segIdx] = 0;
+                heldMatchsticks++;
+                playSynthSound('delete');
+            } else {
+                // Put down matchstick
+                if (heldMatchsticks > 0) {
+                    item.segments[segIdx] = 1;
+                    heldMatchsticks--;
+                    playSynthSound('place');
+                } else {
+                    showToast("집어 든 성냥개비가 없습니다! 먼저 켜져 있는 성냥개비를 제거하세요.", 'error');
+                    return;
+                }
+            }
+            updateHeldStatus();
+            renderMatchstickSystem();
+        }
+
+        function renderMatchstickSystem() {
+            const container = document.getElementById('matchstick-equation-container');
+            container.innerHTML = "";
+
+            activePuzzleState.forEach((item, itemIdx) => {
+                if (item.type === 'digit') {
+                    const digitWrapper = document.createElement('div');
+                    digitWrapper.className = "relative w-24 h-40 flex items-center justify-center border border-yellow-950/20 bg-yellow-50/50 rounded-xl p-2 shadow-inner";
+
+                    // Coordinates to render matching wooden layout
+                    const segStyles = [
+                        { left: '16px', top: '10px', w: '50px', h: '8px', horizontal: true },  // 0: TOP
+                        { left: '10px', top: '16px', w: '8px', h: '50px', horizontal: false }, // 1: TOP-LEFT
+                        { left: '68px', top: '16px', w: '8px', h: '50px', horizontal: false }, // 2: TOP-RIGHT
+                        { left: '16px', top: '64px', w: '50px', h: '8px', horizontal: true },  // 3: MID
+                        { left: '10px', top: '70px', w: '8px', h: '50px', horizontal: false }, // 4: BOT-LEFT
+                        { left: '68px', top: '70px', w: '8px', h: '50px', horizontal: false }, // 5: BOT-RIGHT
+                        { left: '16px', top: '118px', w: '50px', h: '8px', horizontal: true }  // 6: BOT
+                    ];
+
+                    segStyles.forEach((style, segIdx) => {
+                        const isActive = item.segments[segIdx] === 1;
+                        
+                        const stick = document.createElement('div');
+                        stick.style.position = 'absolute';
+                        stick.style.left = style.left;
+                        stick.style.top = style.top;
+                        stick.style.width = style.w;
+                        stick.style.height = style.h;
+                        
+                        const glowColor = isActive ? "bg-amber-600 shadow-[0_0_8px_rgba(217,119,6,0.8)]" : "bg-yellow-950/10 opacity-20";
+                        stick.className = `rounded-full transition-all cursor-pointer ${glowColor} flex items-center justify-center`;
+                        
+                        // Wooden head point matchstick styling
+                        const head = document.createElement('div');
+                        if (style.horizontal) {
+                            head.className = `w-3 h-full rounded-full ${isActive ? 'bg-red-600' : 'bg-transparent'}`;
+                            stick.appendChild(head);
+                        } else {
+                            head.className = `w-full h-3 rounded-full ${isActive ? 'bg-red-600' : 'bg-transparent'}`;
+                            stick.appendChild(head);
+                        }
+
+                        stick.onclick = () => toggleSegment(itemIdx, segIdx);
+                        digitWrapper.appendChild(stick);
+                    });
+
+                    container.appendChild(digitWrapper);
+                } 
+                else if (item.type === 'op') {
+                    const opWrapper = document.createElement('div');
+                    opWrapper.className = "w-16 h-40 flex flex-col justify-center items-center gap-2";
+                    
+                    const stickColor = "bg-amber-800 shadow-[0_0_6px_rgba(146,64,14,0.3)]";
+                    if (item.value === '+') {
+                        opWrapper.innerHTML = `
+                            <div class="w-10 h-3 ${stickColor} rounded-full"></div>
+                            <div class="w-3 h-10 ${stickColor} rounded-full -mt-6.5"></div>
+                        `;
+                    } else if (item.value === '-') {
+                        opWrapper.innerHTML = `
+                            <div class="w-10 h-3 ${stickColor} rounded-full"></div>
+                        `;
+                    } else if (item.value === '=') {
+                        opWrapper.innerHTML = `
+                            <div class="w-10 h-2.5 ${stickColor} rounded-full mb-1"></div>
+                            <div class="w-10 h-2.5 ${stickColor} rounded-full"></div>
+                        `;
+                    }
+                    container.appendChild(opWrapper);
+                }
+            });
+        }
+
+        function decode7Segment(segments) {
+            for (const [digitStr, segPattern] of Object.entries(segmentMap)) {
+                if (segments.every((val, idx) => val === segPattern[idx])) {
+                    return digitStr;
+                }
+            }
+            return null;
+        }
+
+        function evaluateMatchstickPuzzle() {
+            if (heldMatchsticks !== 0) {
+                playSynthSound('fail');
+                showToast(`들고 있는 성냥개비(${heldMatchsticks}개)를 빈자리에 놓아 배치해주세요.`, 'error');
+                return;
+            }
+
+            let builtEquation = "";
+            let isValidForm = true;
+
+            for(let i=0; i<activePuzzleState.length; i++) {
+                const item = activePuzzleState[i];
+                if (item.type === 'digit') {
+                    const digitChar = decode7Segment(item.segments);
+                    if (digitChar === null) {
+                        isValidForm = false;
+                        break;
+                    }
+                    builtEquation += digitChar;
+                } else if (item.type === 'op') {
+                    builtEquation += item.value;
+                }
+            }
+
+            if (!isValidForm) {
+                playSynthSound('fail');
+                showToast("불완전한 배치입니다! 모든 숫자 형태가 완벽한 모양인지 확인해 보세요.", 'error');
+                return;
+            }
+
+            const sides = builtEquation.split('=');
+            if (sides.length !== 2) return;
+
+            try {
+                const leftVal = eval(sides[0]);
+                const rightVal = eval(sides[1]);
+
+                if (leftVal === rightVal) {
+                    let gain = activeMatchstickDifficulty === 'easy' ? 15 : activeMatchstickDifficulty === 'normal' ? 25 : 40;
+                    addToTotalScore(gain);
+                    playSynthSound('success');
+                    showToast(`성공! 수식이 완벽히 작동합니다: ${builtEquation} (+${gain}점)`, 'success');
+                    
+                    setTimeout(() => {
+                        nextMatchstickPuzzle();
+                    }, 2000);
+                } else {
+                    playSynthSound('fail');
+                    showToast(`등식이 맞지 않습니다: ${sides[0]} (${leftVal}) ≠ ${sides[1]} (${rightVal})`, 'error');
+                }
+            } catch(e) {
+                playSynthSound('fail');
+                showToast("잘못 완성된 연산식입니다.", "error");
+            }
+        }
+
+
+        // =============================================================
+        // GAME 4: 3D 블록 쌓기 놀이 (3D Creative Builder)
+        // =============================================================
+        let builderScene, builderCamera, builderRenderer, builderControls;
+        let builderPlane;
+        let builderObjects = [];
+        let builderInitialized = false;
+
+        let selectedColorHex = 0xeab308; // Gold Yellow default
+        let buildMode = 'place';
+
+        const gridUnitSize = 1;
+        const gridTotalSize = 12;
+
+        const raycaster = new THREE.Raycaster();
+        const mouseVec = new THREE.Vector2();
+        let ghostMesh;
+
+        function initBuilderThreeJS() {
+            if (builderInitialized) return;
+
+            const container = document.getElementById('builder-canvas-container');
+            const width = container.clientWidth;
+            const height = container.clientHeight || 450;
+
+            builderScene = new THREE.Scene();
+            builderScene.background = new THREE.Color(0x0f172a); // Deep Indigo/Slate
+
+            // Camera
+            builderCamera = new THREE.PerspectiveCamera(45, width / height, 1, 1000);
+            resetBuilderCamera();
+
+            // Lights
+            const ambient = new THREE.AmbientLight(0xffffff, 0.5);
+            builderScene.add(ambient);
+
+            const directional = new THREE.DirectionalLight(0xffffff, 0.6);
+            directional.position.set(10, 30, 20);
+            builderScene.add(directional);
+
+            // Ground plate representation
+            const planeGeo = new THREE.PlaneGeometry(gridTotalSize, gridTotalSize);
+            planeGeo.rotateX(-Math.PI / 2);
+            builderPlane = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ visible: false }));
+            builderScene.add(builderPlane);
+
+            // Playful green/yellow wood borders helper grid
+            const gridHelper = new THREE.GridHelper(gridTotalSize, gridTotalSize, 0xeab308, 0x475569);
+            gridHelper.position.y = 0;
+            builderScene.add(gridHelper);
+
+            // Ghost placement preview
+            const ghostGeo = new THREE.BoxGeometry(gridUnitSize, gridUnitSize, gridUnitSize);
+            const ghostMat = new THREE.MeshBasicMaterial({
+                color: selectedColorHex,
+                transparent: true,
+                opacity: 0.5,
+                wireframe: true
+            });
+            ghostMesh = new THREE.Mesh(ghostGeo, ghostMat);
+            ghostMesh.visible = false;
+            builderScene.add(ghostMesh);
+
+            // WebGL Renderer
+            builderRenderer = new THREE.WebGLRenderer({ antialias: true });
+            builderRenderer.setSize(width, height);
+            container.appendChild(builderRenderer.domElement);
+
+            // Orbit Controls
+            builderControls = new THREE.OrbitControls(builderCamera, builderRenderer.domElement);
+            builderControls.enableDamping = true;
+            builderControls.dampingFactor = 0.05;
+            builderControls.maxPolarAngle = Math.PI / 2 - 0.03;
+
+            // Mouse interaction events
+            builderRenderer.domElement.addEventListener('pointermove', onBuilderPointerMove);
+            builderRenderer.domElement.addEventListener('pointerdown', onBuilderPointerDown);
+
+            window.addEventListener('resize', () => {
+                if (activeTab === 'builder' && builderRenderer) {
+                    const w = container.clientWidth;
+                    const h = container.clientHeight;
+                    builderCamera.aspect = w / h;
+                    builderCamera.updateProjectionMatrix();
+                    builderRenderer.setSize(w, h);
+                }
+            });
+
+            const animate = () => {
+                requestAnimationFrame(animate);
+                if (activeTab === 'builder') {
+                    builderControls.update();
+                    builderRenderer.render(builderScene, builderCamera);
+                }
+            };
+            animate();
+
+            builderInitialized = true;
+            updateBuilderHUD();
+        }
+
+        function resetBuilderCamera() {
+            if (!builderCamera) return;
+            builderCamera.position.set(8, 8, 12);
+            if (builderControls) {
+                builderControls.target.set(0, 0, 0);
+            }
+        }
+
+        function setBuildMode(mode) {
+            buildMode = mode;
+            playSynthSound('click');
+
+            const btnPlace = document.getElementById('btn-mode-place');
+            const btnDelete = document.getElementById('btn-mode-delete');
+
+            if (mode === 'place') {
+                btnPlace.className = "py-2 rounded-lg font-bold transition-all flex items-center justify-center gap-1.5 bg-yellow-500 text-slate-950";
+                btnDelete.className = "py-2 rounded-lg font-bold transition-all flex items-center justify-center gap-1.5 bg-slate-950 text-slate-400 border border-slate-800 hover:text-red-400";
+                ghostMesh.visible = true;
+            } else {
+                btnDelete.className = "py-2 rounded-lg font-bold transition-all flex items-center justify-center gap-1.5 bg-red-500 text-white";
+                btnPlace.className = "py-2 rounded-lg font-bold transition-all flex items-center justify-center gap-1.5 bg-slate-950 text-slate-400 border border-slate-800 hover:text-yellow-400";
+                ghostMesh.visible = false;
+            }
+        }
+
+        function selectMaterialColor(hex, id) {
+            selectedColorHex = hex;
+            playSynthSound('click');
+
+            if (ghostMesh) {
+                ghostMesh.material.color.setHex(hex);
+            }
+
+            const buttons = document.querySelectorAll('.color-btn');
+            buttons.forEach(btn => {
+                btn.className = btn.className.replace(/ring-2 ring-\w+-400|ring-2 ring-\w+-300/g, '').trim();
+                btn.classList.add('hover:ring-2');
+            });
+
+            const current = event.currentTarget;
+            current.classList.add('ring-2', `ring-${id}-300`);
+            current.classList.remove('hover:ring-2');
+        }
+
+        function calculateRaycast(e) {
+            const rect = builderRenderer.domElement.getBoundingClientRect();
+            mouseVec.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            mouseVec.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(mouseVec, builderCamera);
+            const targets = [...builderObjects, builderPlane];
+            return raycaster.intersectObjects(targets);
+        }
+
+        function onBuilderPointerMove(e) {
+            if (buildMode !== 'place') {
+                ghostMesh.visible = false;
+                return;
+            }
+
+            const intersects = calculateRaycast(e);
+            if (intersects.length > 0) {
+                const intersect = intersects[0];
+
+                const voxelPos = new THREE.Vector3()
+                    .copy(intersect.point)
+                    .add(intersect.face.normal.clone().multiplyScalar(0.5))
+                    .floor()
+                    .addScalar(0.5);
+
+                if (Math.abs(voxelPos.x) <= gridTotalSize / 2 && Math.abs(voxelPos.z) <= gridTotalSize / 2 && voxelPos.y >= 0.5) {
+                    ghostMesh.position.copy(voxelPos);
+                    ghostMesh.visible = true;
+                } else {
+                    ghostMesh.visible = false;
+                }
+            } else {
+                ghostMesh.visible = false;
+            }
+        }
+
+        function onBuilderPointerDown(e) {
+            if (e.button !== 0) return;
+
+            const intersects = calculateRaycast(e);
+            if (intersects.length > 0) {
+                const intersect = intersects[0];
+
+                if (buildMode === 'place') {
+                    const voxelPos = new THREE.Vector3()
+                        .copy(intersect.point)
+                        .add(intersect.face.normal.clone().multiplyScalar(0.5))
+                        .floor()
+                        .addScalar(0.5);
+
+                    if (Math.abs(voxelPos.x) <= gridTotalSize / 2 && Math.abs(voxelPos.z) <= gridTotalSize / 2 && voxelPos.y >= 0.5) {
+                        const overlap = builderObjects.find(obj => obj.position.equals(voxelPos));
+                        if (overlap) return;
+
+                        const cubeGeo = new THREE.BoxGeometry(gridUnitSize, gridUnitSize, gridUnitSize);
+                        
+                        const wireframeGeo = new THREE.EdgesGeometry(cubeGeo);
+                        const matWire = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 });
+                        const wireframe = new THREE.LineSegments(wireframeGeo, matWire);
+
+                        const cubeMat = new THREE.MeshPhongMaterial({
+                            color: selectedColorHex,
+                            shininess: 80
+                        });
+
+                        const newCube = new THREE.Mesh(cubeGeo, cubeMat);
+                        newCube.add(wireframe);
+                        newCube.position.copy(voxelPos);
+                        
+                        builderScene.add(newCube);
+                        builderObjects.push(newCube);
+
+                        playSynthSound('place');
+                        showToast("새로운 블록을 안전하게 건설했습니다.", 'success');
+                        updateBuilderHUD();
+
+                        onBuilderPointerMove(e);
+                    }
+                } 
+                else if (buildMode === 'delete') {
+                    if (intersect.object !== builderPlane) {
+                        // Traverse to root mesh if intersected a wireframe
+                        let targetObj = intersect.object;
+                        if (targetObj.parent && targetObj.parent !== builderScene) {
+                            targetObj = targetObj.parent;
+                        }
+
+                        builderScene.remove(targetObj);
+                        builderObjects = builderObjects.filter(item => item !== targetObj);
+
+                        playSynthSound('delete');
+                        showToast("블록이 안전하게 제거되었습니다.", 'info');
+                        updateBuilderHUD();
+                    }
+                }
+            }
+        }
+
+        function updateBuilderHUD() {
+            const count = builderObjects.length;
+            document.getElementById('builder-block-count').innerText = `${count}개`;
+
+            let maxH = 0;
+            builderObjects.forEach(obj => {
+                const level = Math.ceil(obj.position.y);
+                if (level > maxH) maxH = level;
+            });
+            document.getElementById('builder-max-height').innerText = `${maxH}층`;
+        }
+
+        function clearBuilderGrid() {
+            if (builderObjects.length === 0) return;
+            
+            builderObjects.forEach(obj => {
+                builderScene.remove(obj);
+            });
+            builderObjects = [];
+            playSynthSound('delete');
+            showToast("모든 건축 블록이 허물어졌습니다.", "info");
+            updateBuilderHUD();
+        }
+
+
+        // -------------------------------------------------------------
+        // APPLICATION INITIALIZATION (DOM Load Event)
+        // -------------------------------------------------------------
+        window.addEventListener('DOMContentLoaded', () => {
+            generatePatternPuzzle();
+            loadMatchstickPuzzle();
+        });
+    </script>
+</body>
+</html>
